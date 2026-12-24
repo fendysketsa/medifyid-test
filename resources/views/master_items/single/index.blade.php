@@ -13,9 +13,30 @@
                 <div class="card-body">
                     <table>
                         <tr>
+                            <th>Kode</th>
+                            <td>:</td>
+                            <td>{{$data->kode}}</td>
+                        </tr>
+                        <tr>
+                            <th>Foto</th>
+                            <td>:</td>
+                            <td>
+                                @if($data->foto)
+                                <img src="{{$data->foto_url}}" alt="Foto {{$data->nama}}" style="width:160px;height:120px;object-fit:cover;">
+                                @else
+                                -
+                                @endif
+                            </td>
+                        </tr>
+                        <tr>
                             <th>Nama</th>
                             <td>:</td>
                             <td>{{$data->nama}}</td>
+                        </tr>
+                        <tr>
+                            <th>Kategori</th>
+                            <td>:</td>
+                            <td>{{$data->kategoriItems->pluck('nama')->implode(', ') ?: '-'}}</td>
                         </tr>
                         <tr>
                             <th>Harga Beli</th>
@@ -30,7 +51,7 @@
                         <tr>
                             <th>Harga Jual</th>
                             <td>:</td>
-                            <td>{{$data->harga_beli + $data->harga_beli * $data->laba / 100 }}</td>
+                            <td>{{$data->harga_jual}}</td>
                         </tr>
                         <tr>
                             <th>Supplier</th>

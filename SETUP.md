@@ -37,7 +37,21 @@ php artisan key:generate
 php artisan migrate
 npm install
 npm run build
+php artisan storage:link
 ```
+
+## Fitur
+
+- **Master Items**: CRUD dengan upload foto, relasi many-to-many ke Kategori Items,
+  filter kode / nama / harga minimum & maksimum, serta download Excel
+  (`/master-items/export/excel`).
+- **Kategori Items**: CRUD dengan filter kode & nama, halaman detail yang
+  menampilkan daftar item, serta download PDF (`/kategori-items/print/{kode}`)
+  yang memuat nama kategori, kode kategori, tabel item, dan waktu cetak.
+- **Navbar**: tautan ke Master Items dan Kategori Items.
+
+Library yang dipakai: `barryvdh/laravel-dompdf` untuk PDF dan
+`maatwebsite/excel` untuk Excel.
 
 ## Menjalankan Aplikasi
 

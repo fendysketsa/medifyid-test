@@ -3,15 +3,12 @@
 <script src="https://cdn.datatables.net/1.12.1/js/dataTables.bootstrap5.min.js"></script>
 
 <script>
-    var start_date = '';
-    var end_date = '';
     var data_per_fetch = 500;
-    var data_fetched = 0;
 
     $(document).ready(function() {
         $('#table').DataTable({
             searching: false,
-            order: [[0, 'desc']],
+            order: [[0, 'asc']],
         });
         getData()
     });
@@ -20,14 +17,19 @@
         getData()
     })
 
+    function escapeHtml(value) {
+        return $('<div>').text(value == null ? '' : value).html();
+    }
+
     function getData(){
-        
         $('#loading-filter').show();
         var dataTableObj = $('#table').DataTable();
-        var filter_kode = $('#filter-kode').val()
-        var filter_nama = $('#filter-nama').val()
-        var filter_harga_min = $('#filter-harga-min').val()
-        var filter_harga_max = $('#filter-harga-max').val()
+        var params = {
+            kode: $('#filter-kode').val(),
+            nama: $('#filter-nama').val(),
+            hargamin: $('#filter-harga-min').val(),
+            hargamax: $('#filter-harga-max').val()
+        };
         dataTableObj.clear().draw();
 
         $.ajax({
@@ -35,28 +37,29 @@
             dataType: 'json',
             tryCount: 0,
             retryLimit: 3,
-            data: 'kode=' + filter_kode + '&nama=' + filter_nama + '&hargamin=' + filter_harga_min + '&hargamax=' + filter_harga_max,
+            data: params,
             success: function(results) {
                 var data = results.data
 
                 $.each(data, function(index, item) {
-                    array_temp = [];
-                    var harga_jual = item.harga_beli + item.harga_beli * item.laba / 100;
-                    harga_jual = Math.round(harga_jual)
-                    var kode = item.kode;
+                    var harga_jual = Math.round(item.harga_beli + item.harga_beli * item.laba / 100);
+                    var kategori = item.kategori_items.map(function(k) { return k.nama }).join(', ');
+                    var foto = item.foto
+                        ? '<img src="{{asset("storage")}}/' + escapeHtml(item.foto) + '" alt="Foto" style="width:60px;height:45px;object-fit:cover;">'
+                        : '-';
+                    var html = '<a href="{{url("master-items/view/")}}/' + encodeURIComponent(item.kode) + '" class="btn btn-primary">View</a>';
 
-                    var html = `<a href="{{url('master-items/view/')}}/` + kode + `" class="btn btn-primary">View</a>`
-
-                    $.each(item, function(obj_name, obj_value) {
-                        if (obj_name == 'laba') return false;
-                        array_temp.push(obj_value)
-                    })
-                    array_temp.push(harga_jual)
-                    array_temp.push(item.supplier)
-                    array_temp.push(html)
-
-
-                    dataTableObj.row.add(array_temp).draw(true);
+                    dataTableObj.row.add([
+                        escapeHtml(item.kode),
+                        foto,
+                        escapeHtml(item.nama),
+                        escapeHtml(kategori),
+                        escapeHtml(item.jenis),
+                        escapeHtml(item.harga_beli),
+                        escapeHtml(harga_jual),
+                        escapeHtml(item.supplier),
+                        html
+                    ]).draw(true);
                 });
                 $('#loading-filter').hide();
             },
