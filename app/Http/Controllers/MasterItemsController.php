@@ -6,7 +6,9 @@ use App\Exports\MasterItemsExport;
 use App\Models\KategoriItem;
 use App\Models\MasterItem;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\Rule;
 use Maatwebsite\Excel\Facades\Excel;
 
 class MasterItemsController extends Controller
@@ -23,13 +25,13 @@ class MasterItemsController extends Controller
         $hargamin = $request->hargamin;
         $hargamax = $request->hargamax;
 
-        $data_search = MasterItem::with('kategoriItems')->orderBy('id');
+        $data_search = MasterItem::with('kategoriItems:id,nama')->orderBy('id');
 
-        if (!empty($kode)) {
+        if (! empty($kode)) {
             $data_search->where('kode', $kode);
         }
-        if (!empty($nama)) {
-            $data_search->where('nama', 'LIKE', '%' . $nama . '%');
+        if (! empty($nama)) {
+            $data_search->where('nama', 'LIKE', '%'.$nama.'%');
         }
         if ($hargamin !== null && $hargamin !== '') {
             $data_search->where('harga_beli', '>=', $hargamin);
@@ -38,13 +40,24 @@ class MasterItemsController extends Controller
             $data_search->where('harga_beli', '<=', $hargamax);
         }
 
-        $data_search = $data_search->get([
+        $data = $data_search->get([
             'id', 'kode', 'nama', 'jenis', 'harga_beli', 'laba', 'supplier', 'foto',
-        ]);
+        ])->map(function (MasterItem $item) {
+            return [
+                'kode' => $item->kode,
+                'nama' => $item->nama,
+                'jenis' => $item->jenis,
+                'harga_beli' => $item->harga_beli,
+                'laba' => $item->laba,
+                'supplier' => $item->supplier,
+                'foto' => $item->foto,
+                'kategori' => $item->kategoriItems->pluck('nama')->implode(', '),
+            ];
+        });
 
         return response()->json([
             'status' => 200,
-            'data' => $data_search,
+            'data' => $data,
         ]);
     }
 
@@ -58,12 +71,14 @@ class MasterItemsController extends Controller
         $data['item'] = $item;
         $data['method'] = $method;
         $data['kategori_items'] = KategoriItem::orderBy('kode')->get();
+
         return view('master_items.form.index', $data);
     }
 
     public function singleView($kode)
     {
         $data['data'] = MasterItem::with('kategoriItems')->where('kode', $kode)->firstOrFail();
+
         return view('master_items.single.index', $data);
     }
 
@@ -77,7 +92,7 @@ class MasterItemsController extends Controller
             'jenis' => 'required|string|max:255',
             'foto' => 'nullable|image|mimes:jpg,jpeg,png,gif,webp|max:2048',
             'kategori_items' => 'nullable|array',
-            'kategori_items.*' => 'exists:kategori_items,id',
+            'kategori_items.*' => Rule::exists('kategori_items', 'id')->whereNull('deleted_at'),
         ]);
 
         if ($method == 'new') {
@@ -89,10 +104,9 @@ class MasterItemsController extends Controller
             $kode = $data_item->kode;
         }
 
+        $fotoLama = $data_item->foto;
+
         if ($request->hasFile('foto')) {
-            if ($data_item->foto) {
-                Storage::disk('public')->delete($data_item->foto);
-            }
             $data_item->foto = $request->file('foto')->store('master-items', 'public');
         }
 
@@ -102,9 +116,22 @@ class MasterItemsController extends Controller
         $data_item->kode = $kode;
         $data_item->supplier = $request->supplier;
         $data_item->jenis = $request->jenis;
-        $data_item->save();
 
-        $data_item->kategoriItems()->sync($request->input('kategori_items', []));
+        try {
+            DB::transaction(function () use ($data_item, $request) {
+                $data_item->save();
+                $data_item->kategoriItems()->sync($request->input('kategori_items', []));
+            });
+        } catch (\Throwable $e) {
+            if ($request->hasFile('foto')) {
+                Storage::disk('public')->delete($data_item->foto);
+            }
+            throw $e;
+        }
+
+        if ($request->hasFile('foto') && $fotoLama) {
+            Storage::disk('public')->delete($fotoLama);
+        }
 
         return redirect('master-items');
     }
@@ -112,6 +139,7 @@ class MasterItemsController extends Controller
     public function delete($id)
     {
         MasterItem::findOrFail($id)->delete();
+
         return redirect('master-items');
     }
 
@@ -140,6 +168,7 @@ class MasterItemsController extends Controller
     {
         $array = ['Tokopaedi', 'Bukulapuk', 'TokoBagas', 'E Commurz', 'Blublu'];
         $random = rand(0, 4);
+
         return $array[$random];
     }
 
@@ -147,6 +176,7 @@ class MasterItemsController extends Controller
     {
         $array = ['Obat', 'Alkes', 'Matkes', 'Umum', 'ATK'];
         $random = rand(0, 4);
+
         return $array[$random];
     }
 }

@@ -3,8 +3,6 @@
 <script src="https://cdn.datatables.net/1.12.1/js/dataTables.bootstrap5.min.js"></script>
 
 <script>
-    var data_per_fetch = 500;
-
     $(document).ready(function() {
         $('#table').DataTable({
             searching: false,
@@ -43,7 +41,7 @@
 
                 $.each(data, function(index, item) {
                     var harga_jual = Math.round(item.harga_beli + item.harga_beli * item.laba / 100);
-                    var kategori = item.kategori_items.map(function(k) { return k.nama }).join(', ');
+                    var kategori = item.kategori;
                     var foto = item.foto
                         ? '<img src="{{asset("storage")}}/' + escapeHtml(item.foto) + '" alt="Foto" style="width:60px;height:45px;object-fit:cover;">'
                         : '-';

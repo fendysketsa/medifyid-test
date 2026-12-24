@@ -3,13 +3,14 @@
 namespace App\Exports;
 
 use App\Models\MasterItem;
-use Illuminate\Support\Collection;
 use Maatwebsite\Excel\Concerns\FromCollection;
 use Maatwebsite\Excel\Concerns\WithHeadings;
 use Maatwebsite\Excel\Concerns\WithMapping;
 
 class MasterItemsExport implements FromCollection, WithHeadings, WithMapping
 {
+    private int $rowNumber = 0;
+
     public function collection()
     {
         return MasterItem::with('kategoriItems')->orderBy('id')->get();
@@ -30,11 +31,10 @@ class MasterItemsExport implements FromCollection, WithHeadings, WithMapping
 
     public function map($item): array
     {
-        static $no = 0;
-        $no++;
+        $this->rowNumber++;
 
         return [
-            $no,
+            $this->rowNumber,
             $item->kategoriItems->pluck('nama')->implode(', '),
             $item->nama,
             $item->supplier,

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\KategoriItem;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 class KategoriItemsController extends Controller
 {
@@ -18,15 +19,13 @@ class KategoriItemsController extends Controller
         $kode = $request->kode;
         $nama = $request->nama;
 
-        $data_search = KategoriItem::with('masterItems:id,kode,nama')
-            ->withCount('masterItems')
-            ->orderBy('id');
+        $data_search = KategoriItem::withCount('masterItems')->orderBy('id');
 
-        if (!empty($kode)) {
+        if (! empty($kode)) {
             $data_search->where('kode', $kode);
         }
-        if (!empty($nama)) {
-            $data_search->where('nama', 'LIKE', '%' . $nama . '%');
+        if (! empty($nama)) {
+            $data_search->where('nama', 'LIKE', '%'.$nama.'%');
         }
 
         $data_search = $data_search->get(['id', 'kode', 'nama']);
@@ -46,6 +45,7 @@ class KategoriItemsController extends Controller
         }
         $data['item'] = $item;
         $data['method'] = $method;
+
         return view('kategori_items.form.index', $data);
     }
 
@@ -54,23 +54,20 @@ class KategoriItemsController extends Controller
         $data['data'] = KategoriItem::with('masterItems')
             ->where('kode', $kode)
             ->firstOrFail();
+
         return view('kategori_items.single.index', $data);
     }
 
     public function formSubmit(Request $request, $method, $id = 0)
     {
+        $uniqueKode = Rule::unique('kategori_items', 'kode')->whereNull('deleted_at');
+
         $rules = [
-            'kode' => 'required|string|max:255',
-            'nama' => 'required|string|max:255',
+            'kode' => ['required', 'string', 'max:255', $method == 'new' ? $uniqueKode : $uniqueKode->ignore($id)],
+            'nama' => ['required', 'string', 'max:255'],
         ];
 
-        if ($method == 'new') {
-            $rules['kode'] .= '|unique:kategori_items,kode';
-            $data_item = new KategoriItem;
-        } else {
-            $rules['kode'] .= '|unique:kategori_items,kode,' . $id;
-            $data_item = KategoriItem::findOrFail($id);
-        }
+        $data_item = $method == 'new' ? new KategoriItem : KategoriItem::findOrFail($id);
 
         $validated = $request->validate($rules);
 
@@ -84,6 +81,7 @@ class KategoriItemsController extends Controller
     public function delete($id)
     {
         KategoriItem::findOrFail($id)->delete();
+
         return redirect('kategori-items');
     }
 
@@ -98,6 +96,6 @@ class KategoriItemsController extends Controller
         $pdf = Pdf::loadView('kategori_items.pdf.index', compact('kategori', 'printedAt'))
             ->setPaper('a4', 'portrait');
 
-        return $pdf->download('kategori-' . $kategori->kode . '.pdf');
+        return $pdf->download('kategori-'.$kategori->kode.'.pdf');
     }
 }
